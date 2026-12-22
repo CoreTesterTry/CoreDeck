@@ -258,9 +258,9 @@ def ler_telemetria_json():
 
     return json.dumps({
         "fps": pegar_fps_rtss(),
-        "cpuUso": int(psutil.cpu_percent()),
+        "cpuUso": cpu_ok,
         "cpuTemp": round(dados['cpu_temp'], 1),
-        "gpuUso": dados['gpu_uso'],
+        "gpuUso": round(gpu_t_ok, 1),
         "gpuTemp": round(dados['gpu_temp'], 1),
         "vramUsada": dados['vram_usada'],
         "vramTotal": vram_total,
