@@ -210,7 +210,13 @@ def pegar_fps_rtss():
     except Exception:
         pass
     return 0
-
+memoria_cpu = 0
+def estabilizar_leituras(cpu_agora, temp_c, temp_g, eh_integrada):
+    global memoria_cpu
+    if cpu_agora > 0: memoria_cpu = cpu_agora
+    temp_g_final = temp_c if (eh_integrada and temp_g == 0) else temp_g
+    return memoria_cpu, temp_g_final
+    
 def ler_telemetria_json():
     hw_str, vram_total, tipo_gpu = HW_CACHE
     dados = {'cpu_temp': 0.0, 'gpu_temp': 0.0, 'gpu_uso': 0, 'vram_usada': 0.0}
@@ -243,6 +249,12 @@ def ler_telemetria_json():
 
     if tipo_gpu == "iGPU" and dados['vram_usada'] == 0.0:
         dados['vram_usada'] = round((psutil.virtual_memory().used / (1024**3)) / 2, 1)
+cpu_ok, gpu_t_ok = estabilizar_leituras(
+    int(psutil.cpu_percent()),
+    dados['cpu_temp'],
+    dados['gpu_temp'],
+    tipo_gpu == "iGPU"
+)
 
     return json.dumps({
         "fps": pegar_fps_rtss(),
