@@ -249,12 +249,12 @@ def ler_telemetria_json():
 
     if tipo_gpu == "iGPU" and dados['vram_usada'] == 0.0:
         dados['vram_usada'] = round((psutil.virtual_memory().used / (1024**3)) / 2, 1)
-cpu_ok, gpu_t_ok = estabilizar_leituras(
-    int(psutil.cpu_percent()),
-    dados['cpu_temp'],
-    dados['gpu_temp'],
-    tipo_gpu == "iGPU"
-)
+    cpu_ok, gpu_t_ok = estabilizar_leituras(
+            int(psutil.cpu_percent()),
+            dados['cpu_temp'],
+            dados['gpu_temp'],
+            tipo_gpu == "iGPU"
+    )
 
     return json.dumps({
         "fps": pegar_fps_rtss(),
