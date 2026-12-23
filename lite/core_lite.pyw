@@ -62,6 +62,40 @@ if IS_WINDOWS:
         
 
 PORTA_WEB = 8899
+import tkinter as tk
+from tkinter import simpledialog
+
+def obter_ou_criar_pin():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    config_path = os.path.join(base_dir, "coredeck_config.json")
+    
+    if os.path.exists(config_path):
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                return json.load(f).get("pin", "")
+        except Exception:
+            pass
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    pin = simpledialog.askstring(
+        "CoreDeck - Configuração Inicial",
+        "Crie um PIN de segurança para controlar o PC pelo celular:\n(Deixe em branco para usar sem senha)",
+        show="*"
+    )
+    root.destroy()
+    
+    pin_final = pin.strip() if pin else ""
+    try:
+        with open(config_path, "w", encoding="utf-8") as f:
+            json.dump({"pin": pin_final}, f)
+    except Exception:
+        pass
+    return pin_final
+
+PIN_SEGURANCA = obter_ou_criar_pin()
+
 IGNORAR_APPIDS = {"228980", "1070560", "1391110", "1493710", "1628350", "1826330", "2180100", "2805730"}
 ultimo_clique_pesado = 0
 
@@ -384,7 +418,22 @@ h1{color:#00f2fe;font-size:24px;margin-bottom:4px}.badge{background:#238636;colo
 <button class="btn" onclick="cmd('fechar_jogo')">Fechar Jogo</button><button class="btn btn-danger" style="grid-column:span 2" onclick="if(confirm('Desligar PC?'))cmd('desligar_pc')">Desligar PC</button></div></div>
 <script>
 let drag=false,lastJ="";
-function cmd(a){fetch('/cmd?acao='+encodeURIComponent(a)).catch(()=>{})}
+function cmd(a) {
+    let pin = localStorage.getItem('coredeck_pin') || '';
+    if (!pin) {
+        pin = prompt('Digite o PIN do CoreDeck (deixe vazio se não houver):');
+        if (pin === null) return;
+        localStorage.setItem('coredeck_pin', pin);
+    }
+    fetch('/cmd?acao=' + encodeURIComponent(a) + '&pin=' + encodeURIComponent(pin))
+        .then(r => {
+            if (r.status === 403) {
+                localStorage.removeItem('coredeck_pin');
+                alert('PIN incorreto! Tente novamente.');
+            }
+        }).catch(() => {});
+}
+
 function env(){const c=document.getElementById('tx');if(c.value.trim()){cmd('TXT:'+c.value);c.value=''}}
 setInterval(()=>{fetch('/dados').then(r=>r.json()).then(d=>{
 document.getElementById('fps').innerText=d.fps+' FPS';document.getElementById('cu').innerText=d.cpuUso+'%';document.getElementById('ct').innerText=d.cpuTemp+'°C';
@@ -412,8 +461,15 @@ class CoreDeckHandler(BaseHTTPRequestHandler):
             self.send_header("Content-type", "application/json")
             self.end_headers()
             self.wfile.write(ler_telemetria_json().encode("utf-8"))
-        elif parsed.path == "/cmd":
-            acao = parse_qs(parsed.query).get("acao", [""])[0]
+               elif parsed.path == "/cmd":
+            params = parse_qs(parsed.query)
+            acao = params.get("acao", [""])[0]
+            pin_recebido = params.get("pin", [""])[0]
+            if PIN_SEGURANCA and pin_recebido != PIN_SEGURANCA:
+                self.send_response(403)
+                self.end_headers()
+                self.wfile.write(b"PIN Invalido")
+                return
             if acao:
                 threading.Thread(target=executar_acao, args=(acao,), daemon=True).start()
             self.send_response(200)
