@@ -228,12 +228,18 @@ def ler_telemetria_json():
                 txt, val = no.get('Text', ''), no.get('Value', '')
                 if val and any(c.isdigit() for c in val):
                     num = float(val.split(' ')[0].replace(',', '.'))
-                    if 'Tctl/Tdie' in txt or 'CPU Package' in txt: dados['cpu_temp'] = num
-                    elif txt == 'GPU Core' and '°C' in val: dados['gpu_temp'] = num
-                    elif txt == 'GPU Core' and '%' in val: dados['gpu_uso'] = int(num)
-                    elif txt == 'D3D Dedicated Memory Used' and 'MB' in val: dados['vram_usada'] = round(num / 1024, 1)
-                    elif txt == 'D3D Dedicated Memory Used' and 'GB' in val: dados['vram_usada'] = round(num, 1)
-                for f in no.get('Children', []): varrer(f)
+                    if any(k in txt for k in ['Tctl/Tdie', 'CPU Package', 'Core Max']) and '°C' in val:
+                        dados['cpu_temp'] = num
+                    elif txt == 'GPU Core' and '°C' in val:
+                        dados['gpu_temp'] = num
+                    elif txt in ['GPU Core', 'D3D 3D'] and '%' in val:
+                        dados['gpu_uso'] = max(dados['gpu_uso'], int(num))
+                    elif txt == 'D3D Dedicated Memory Used' and 'MB' in val:
+                        dados['vram_usada'] = round(num / 1024, 1)
+                    elif txt == 'D3D Dedicated Memory Used' and 'GB' in val:
+                        dados['vram_usada'] = round(num, 1)
+                for f in no.get('Children', []):
+                    varrer(f)
             varrer(resp)
         except Exception:
             pass
@@ -249,19 +255,20 @@ def ler_telemetria_json():
 
     if tipo_gpu == "iGPU" and dados['vram_usada'] == 0.0:
         dados['vram_usada'] = round((psutil.virtual_memory().used / (1024**3)) / 2, 1)
+
     cpu_ok, gpu_t_ok = estabilizar_leituras(
-            int(psutil.cpu_percent()),
-            dados['cpu_temp'],
-            dados['gpu_temp'],
-            tipo_gpu == "iGPU"
+        int(psutil.cpu_percent(interval=0.1)),
+        dados['cpu_temp'],
+        dados['gpu_temp'],
+        tipo_gpu == "iGPU"
     )
 
     return json.dumps({
         "fps": pegar_fps_rtss(),
         "cpuUso": cpu_ok,
         "cpuTemp": round(dados['cpu_temp'], 1),
-        "gpuUso": round(gpu_t_ok, 1),
-        "gpuTemp": round(dados['gpu_temp'], 1),
+        "gpuUso": dados['gpu_uso'],
+        "gpuTemp": round(gpu_t_ok, 1),
         "vramUsada": dados['vram_usada'],
         "vramTotal": vram_total,
         "vol": ler_volume(),
