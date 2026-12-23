@@ -85,6 +85,10 @@ python definitive/Core.pyw
 
 ---
 
+## Testes / tests
+funcionou em um notebook com Celeron 6305, usando apenas 3% de uso da CPU, em meu Pc principal (5700x) não usou praticamente nada de CPU
+
+
 ## 👨‍💻 Author / Autor
 
 Developed by **@CoreTesterTry**  
