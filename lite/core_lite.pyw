@@ -2,10 +2,11 @@ import time
 import socket
 import json
 import psutil
-import requests
 import mmap
 import struct
 import os
+import sys
+import ctypes
 import re
 import glob
 import platform
@@ -18,14 +19,37 @@ import pyperclip
 
 IS_WINDOWS = (os.name == 'nt')
 
+def iniciar_como_admin():
+    try:
+        eh_admin = ctypes.windll.shell32.IsUserAnAdmin()
+    except Exception:
+        eh_admin = False
+    if not eh_admin:
+        args = " ".join(f'"{a}"' for a in [os.path.abspath(sys.argv[0]), *sys.argv[1:]])
+        ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, args, None, 1)
+        sys.exit(0)
+
+def limpar_bloqueio_web(diretorio):
+    for nome in os.listdir(diretorio):
+        if nome.lower().endswith(".dll"):
+            fluxo = os.path.join(diretorio, nome) + ":Zone.Identifier"
+            if os.path.exists(fluxo):
+                try:
+                    os.remove(fluxo)
+                except OSError:
+                    pass
+
 if IS_WINDOWS:
+    iniciar_como_admin()
     import winreg
     from comtypes import CoInitialize
     from pycaw.pycaw import AudioUtilities
     import clr
     LHM_COMPUTER = None
     try:
-        dll_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LibreHardwareMonitorLib.dll")
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        limpar_bloqueio_web(base_dir)
+        dll_path = os.path.join(base_dir, "LibreHardwareMonitorLib.dll")
         clr.AddReference(dll_path)
         from LibreHardwareMonitor.Hardware import Computer
         LHM_COMPUTER = Computer()
@@ -34,6 +58,7 @@ if IS_WINDOWS:
         LHM_COMPUTER.Open()
     except Exception as e:
         print(f"Aviso DLL LHM: {e}")
+
         
 
 PORTA_WEB = 8899
