@@ -22,6 +22,19 @@ if IS_WINDOWS:
     import winreg
     from comtypes import CoInitialize
     from pycaw.pycaw import AudioUtilities
+        import clr
+    LHM_COMPUTER = None
+    try:
+        dll_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LibreHardwareMonitorLib.dll")
+        clr.AddReference(dll_path)
+        from LibreHardwareMonitor.Hardware import Computer
+        LHM_COMPUTER = Computer()
+        LHM_COMPUTER.IsCpuEnabled = True
+        LHM_COMPUTER.IsGpuEnabled = True
+        LHM_COMPUTER.Open()
+    except Exception as e:
+        print(f"Aviso DLL LHM: {e}")
+        
 
 PORTA_WEB = 8899
 IGNORAR_APPIDS = {"228980", "1070560", "1391110", "1493710", "1628350", "1826330", "2180100", "2805730"}
@@ -221,28 +234,29 @@ def ler_telemetria_json():
     hw_str, vram_total, tipo_gpu = HW_CACHE
     dados = {'cpu_temp': 0.0, 'gpu_temp': 0.0, 'gpu_uso': 0, 'vram_usada': 0.0}
 
-    if IS_WINDOWS:
+        if IS_WINDOWS and LHM_COMPUTER:
         try:
-            resp = requests.get('http://localhost:8085/data.json', timeout=0.5).json()
-            def varrer(no):
-                txt, val = no.get('Text', ''), no.get('Value', '')
-                if val and any(c.isdigit() for c in val):
-                    num = float(val.split(' ')[0].replace(',', '.'))
-                    if any(k in txt for k in ['Tctl/Tdie', 'CPU Package', 'Core Max']) and '°C' in val:
-                        dados['cpu_temp'] = num
-                    elif txt == 'GPU Core' and '°C' in val:
-                        dados['gpu_temp'] = num
-                    elif txt in ['GPU Core', 'D3D 3D'] and '%' in val:
-                        dados['gpu_uso'] = max(dados['gpu_uso'], int(num))
-                    elif txt == 'D3D Dedicated Memory Used' and 'MB' in val:
-                        dados['vram_usada'] = round(num / 1024, 1)
-                    elif txt == 'D3D Dedicated Memory Used' and 'GB' in val:
-                        dados['vram_usada'] = round(num, 1)
-                for f in no.get('Children', []):
-                    varrer(f)
-            varrer(resp)
+            for hw in LHM_COMPUTER.Hardware:
+                hw.Update()
+                for sensor in hw.Sensors:
+                    s_type = str(sensor.SensorType)
+                    s_name = str(sensor.Name)
+                    val = sensor.Value
+                    if val is None:
+                        continue
+                    if s_type == "Temperature":
+                        if any(k in s_name for k in ["Package", "Tctl", "Core Max", "Core #0"]):
+                            dados['cpu_temp'] = float(val)
+                        elif "GPU" in s_name:
+                            dados['gpu_temp'] = float(val)
+                    elif s_type == "Load":
+                        if s_name in ["GPU Core", "D3D 3D"]:
+                            dados['gpu_uso'] = max(dados['gpu_uso'], int(val))
+                    elif s_type == "SmallData" and "Dedicated Memory Used" in s_name:
+                        dados['vram_usada'] = round(float(val) / 1024, 1)
         except Exception:
             pass
+
     else:
         for hwmon in glob.glob("/sys/class/hwmon/hwmon*"):
             try:
