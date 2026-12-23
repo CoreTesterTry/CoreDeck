@@ -92,6 +92,8 @@ Developed by **@CoreTesterTry**
 
 ---
 
-## 📄 License / Licença
+## 📄 Créditos e Licenças * **
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
+
+LibreHardwareMonitorLib** — Utilizado para leitura nativa de sensores no Windows sob licença [MPL-2.0](https://mozilla.org).
