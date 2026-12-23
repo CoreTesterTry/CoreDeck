@@ -22,7 +22,7 @@ if IS_WINDOWS:
     import winreg
     from comtypes import CoInitialize
     from pycaw.pycaw import AudioUtilities
-        import clr
+    import clr
     LHM_COMPUTER = None
     try:
         dll_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LibreHardwareMonitorLib.dll")
