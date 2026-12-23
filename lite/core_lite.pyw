@@ -461,7 +461,7 @@ class CoreDeckHandler(BaseHTTPRequestHandler):
             self.send_header("Content-type", "application/json")
             self.end_headers()
             self.wfile.write(ler_telemetria_json().encode("utf-8"))
-               elif parsed.path == "/cmd":
+        elif parsed.path == "/cmd":
             params = parse_qs(parsed.query)
             acao = params.get("acao", [""])[0]
             pin_recebido = params.get("pin", [""])[0]
